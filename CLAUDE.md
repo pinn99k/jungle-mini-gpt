@@ -38,7 +38,7 @@ MODE: learning
 
 ## 작업 문서 위치
 - 개인 작업 문서는 `env/docs/`에 둔다 (팀 저장소 루트를 템플릿 그대로 유지). 규칙 · 스킬 본문의 `docs/`는 `env/docs/`로 읽는다
-- 커밋 훅 `quality_check.py`는 `docs/explain-log.md`만 센다 → 대기 한도 차단이 동작하지 않는다. 세션 시작 확인으로 대신한다
+- 설치된 훅 `.git/hooks/quality_check.py`는 `env/docs/explain-log.md`를 먼저 읽도록 로컬 수정했다. 훅을 다시 설치하면 이 수정이 사라진다
 
 ## 세션 시작
 - `env/docs/explain-log.md`의 대기 수를 한 줄로 알린다. 0건이면 생략
