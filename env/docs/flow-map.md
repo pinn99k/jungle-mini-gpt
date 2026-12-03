@@ -2,7 +2,7 @@
 
 > 상태: 예정 (구현 전, Day 1 초안, 2026-12-01)
 > 파일 · 함수 이름은 명세 6.1절 기준이다. 템플릿(gpt-lab-v2)을 합친 뒤 실제 코드와 맞춘다.
-> shape 예시 값: B=2, T=4, C(emb_dim)=8, H(num_heads)=2, D(head_dim)=4, V(vocab)=300(Smoke). C · H는 설명용 예시이고 실제 값은 `src/configs.py`의 SMOKE_CONFIG를 따른다.
+> shape 예시 값: B=2, T=4, C(emb_dim)=8, H(num_heads)=2, D(head_dim)=4, V(vocab)=300(Smoke). 손 추적용 축소값이다. 실제 Smoke(`src/configs.py`): B=4(batch_size), T=32(context_length), C=64, H=4, D=16, n_layers=2, V=300 → logits (4,32,300).
 
 ## 바깥 지도
 실제 LLM이 만들어지고 쓰이는 전 과정. ■ = 이번 과제가 만드는 상자.
