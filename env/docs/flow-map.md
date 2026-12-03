@@ -1,7 +1,7 @@
 # 흐름 지도 — mini GPT
 
-> 상태: 예정 (구현 전, Day 1 초안, 2026-12-01)
-> 파일 · 함수 이름은 명세 6.1절 기준이다. 템플릿(gpt-lab-v2)을 합친 뒤 실제 코드와 맞춘다.
+> 상태: #1 · #2는 코드 기준 (P1 끝, 2026-12-03). #3 이후는 예정 (Day 1 초안, 2026-12-01)
+> #3 이후 파일 · 함수 이름은 명세 6.1절 기준이다. 해당 단계가 끝날 때 실제 코드와 맞춘다.
 > shape 예시 값: B=2, T=4, C(emb_dim)=8, H(num_heads)=2, D(head_dim)=4, V(vocab)=300(Smoke). 손 추적용 축소값이다. 실제 Smoke(`src/configs.py`): B=4(batch_size), T=32(context_length), C=64, H=4, D=16, n_layers=2, V=300 → logits (4,32,300).
 
 ## 바깥 지도
@@ -46,8 +46,8 @@
 
 | # | Day | 파일 · 함수 | 데이터 모양 (예시) | 상태 변화 | 에러로 터지는 곳 | 조용히 틀리는 곳 | 결정 |
 |---|---|---|---|---|---|---|---|
-| 1 | 2 | `bpe.py` `get_pair_counts` · `merge_pair` · `BPETokenizer.train` 병합 루프, `encode`(제공) | str → bytes(한글 1자 = 3 byte) → ID 4~259 → merge ID 260~ | merges 목록 (학습 순서 = ID 순서) | decode를 byte마다 하면 한글 깨짐 | 동률 처리(작은 ID 우선)를 어기면 제공 vocab과 다른 merges. `[5,5,5]`를 `[99,99]`처럼 겹쳐 병합 | 명세 |
-| 2 | 3 | `dataset.py` `GPTDatasetV1.__init__` 루프, `create_dataloader_v1`(제공) | stream `[2,271,36,288,293,3,2,265,36]`, max_length=4, stride=4 → input `[[2,271,36,288],[293,3,2,265]]`, target `[[271,36,288,293],[3,2,265,36]]` | 없음 | | range 끝을 하나 덜 잡으면 마지막 창이 빠짐. target을 밀지 않으면 loss가 비정상적으로 빨리 0 | 명세 |
+| 1 | 2 | `bpe.py` `get_pair_counts` · `merge_pair` · `BPETokenizer.train` 병합 루프, `encode` · `decode`(제공) | str → bytes(한글 1자 = 3 byte) → ID 4~259 → merge ID 260~. 손 추적 `"aaabdaaabac"` → merges `[(101,101),(101,102),(260,261)]`, `encode("aaab")` = `[262]` | train 한 바퀴: 최빈 pair → 새 ID = `len(id_to_token)` → id_to_token · token_to_id · merges 3곳 기록. 멈춤: vocab_size 도달 또는 최빈 < 2. merges는 pair만 저장, encode가 ID를 260 + 순번으로 다시 계산 | decode를 byte마다 하면 한글 깨짐 | 동률 처리(작은 ID 우선)를 어기면 제공 vocab과 다른 merges. `[5,5,5]`를 `[99,99]`처럼 겹쳐 병합. 새 ID와 merges 순번이 어긋나면 에러 없이 다른 문자열 (`"aaab"` → `"abaaab"`) | 명세 |
+| 2 | 3 | `dataset.py` `GPTDatasetV1.__init__` 루프, `create_dataloader_v1`(제공) | `range(0, N - max_length, stride)`로 시작 i → input `ids[i:i+max_length]`, target `ids[i+1:i+max_length+1]`, 각 (max_length,) long. 샘플 수 = ⌈(N − max_length) / stride⌉. 예: N=9, max_length=4, stride=4 → input `[[2,271,36,288],[293,3,2,265]]`, target `[[271,36,288,293],[3,2,265,36]]` | 없음 | range 끝을 하나 더 잡으면 마지막 target이 짧아짐 → DataLoader가 batch로 쌓을 때 `stack expects each tensor to be equal size` | range 끝을 하나 덜 잡으면 마지막 창이 빠짐. target을 밀지 않으면 loss가 비정상적으로 빨리 0 | 명세 |
 | 3 | 7 (개념 3) | `model.py` `GPTModel.forward`: `tok_emb(in_idx)` + `pos_emb(arange(T))` → `drop_emb` | (2,4) → (2,4,8) + (4,8) 브로드캐스트 → (2,4,8) | tok_emb (300,8), pos_emb (context,8) | ID ≥ V면 IndexError. arange를 다른 device에 만들면 에러 | pos_emb를 빼도 돌아감 (순서 정보만 약해짐). tokenizer vocab < 모델 V여도 돌아감 → `assert_vocab_match` | 명세 |
 | 4 | 6 | `model.py` `LayerNorm.forward` | (2,4,8) → 위치마다 feature 8개를 평균 0 · 분산 1로 → scale · shift | scale (8), shift (8) | | 정규화 축을 dim=-1이 아닌 축으로. 분산을 unbiased로 계산 (교재는 `unbiased=False`) | 명세 |
 | 5 | 5 | `attention.py` `MultiHeadAttention.forward` 앞부분 | x (2,4,8) → Q·K·V 각 (2,4,8) → view (2,4,2,4) → transpose(1,2) → (2,2,4,4). mask `self.mask.bool()[:4,:4]` | W_query · W_key · W_value (8,8) | d_out % H ≠ 0. mask를 T로 안 자르면 shape 에러 | (2,4,8)을 바로 (2,2,4,4)로 view → shape는 맞고 token끼리 feature가 섞임 | 명세 |
@@ -95,7 +95,11 @@ NSMCDataset(제공)이 리뷰를 pad로 길이를 맞춰 3으로 넣는다. 9의
 우리 방식이 맞는 조건: / 바꿔야 하는 조건:
 
 ## 이번 단계에서 바뀐 것
-- 새 화살표: 1~10c 전체 (Day 1 초안)
-- 바뀐 화살표: 없음
-- 예정과 달라진 곳과 이유: 없음
+P1 (Day 2~3, 2026-12-03)
+- 새 화살표: 없음
+- 바뀐 화살표: #1 train 한 바퀴 · 멈춤 조건 · merges 순번 = ID 추가, 조용히 틀리는 곳에 순번 불일치 추가. #2 실제 range 식 · 샘플 수 공식 추가, 에러 칸에 range 끝 +1 (실행으로 확인)
+- 예정과 달라진 곳과 이유: 없음. 템플릿 함수 이름이 명세 6.1절과 같았음
+
+P0 (Day 1 초안, 2026-12-01)
+- 새 화살표: 1~10c 전체
 
