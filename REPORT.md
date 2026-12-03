@@ -84,7 +84,7 @@ AI 사용 자체는 감점 사유가 아닙니다. 사용 사실과 검증 과�
 
 | 출처 (교재 / HINTS.md 단계 / 동료 / AI) | 질문·참고 내용 | 먼저 시도한 것 | 직접 검증한 방법 |
 |---|---|---|---|
-| | | | |
+| AI (Claude Code) | Day 2 `get_pair_counts`, `merge_pair`, `train` 병합 루프 코드를 AI가 작성해 주고 줄마다 설명. 직접 입력. Python 문법(Java 대응), `max(key=...)` 튜플 비교, `self` 질문 | Java 대응 문법 힌트만으로 TODO 1 시도 → 막혀서 코드 요청 | `pytest tests/test_bpe.py` 17 통과. `"aaabdaaabac"` 손 계산과 `merges`·`encode` 결과 대조. merges 순서를 바꾸면 decode가 `"abaaab"`가 되는 것을 손으로 예측 |
 
 ---
 
